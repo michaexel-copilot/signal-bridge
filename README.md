@@ -61,7 +61,7 @@ Placed orders and errors are appended to `journal.jsonl`. The exit code is 1 if 
 
 ## Run it on the server
 
-Both apps run in Proxmox container 108, and so does the bridge. `signal-bridge.timer` runs it once per US trading day at 09:45 New York time, 15 minutes after the open: 13:45 UTC in summer, 14:45 UTC in winter. Weekend crypto signals are traded on Monday. It runs as the SRC user `srcenter`, so it can read SRC's snapshot. Deploy from Git Bash or any Unix shell; this needs key-based SSH to the Proxmox host `root@192.168.178.10`:
+Both apps run in Proxmox container 108, and so does the bridge. Two instances run it, one per portfolio, as `signal-bridge@aktien.timer` ("SRC Aktien", stocks, 5 % per position, 20 positions) and `signal-bridge@krypto.timer` ("SRC Krypto", crypto, 10 % per position, 10 positions); configs `/etc/signal-bridge/bridge-{aktien,krypto}.yaml` come from `deploy/bridge-*.server.yaml`. The old `signal-bridge.timer` (portfolio "SRC signals", the pilot) is switched off by the installer but stays installed, and its portfolio is left as is. Each instance runs once per US trading day at 09:45 New York time, 15 minutes after the open: 13:45 UTC in summer, 14:45 UTC in winter. Weekend crypto signals are traded on Monday. It runs as the SRC user `srcenter`, so it can read SRC's snapshot. Deploy from Git Bash or any Unix shell; this needs key-based SSH to the Proxmox host `root@192.168.178.10`:
 
 ```sh
 scripts/deploy.sh              # deploy the committed code (HEAD)
@@ -71,9 +71,9 @@ scripts/deploy.sh --worktree   # deploy uncommitted changes, for testing
 
 The script uploads the code to the container and runs [`deploy/install.sh`](deploy/install.sh) there. The installer is idempotent:
 - It builds the environment in `/opt/signal-bridge/venv` and puts the code in `/opt/signal-bridge/repo`, with a `REVISION` file.
-- It creates `/etc/signal-bridge/bridge.yaml` from [`deploy/bridge.server.yaml`](deploy/bridge.server.yaml) on the first install only, so edits made there survive later deploys.
+- It creates `/etc/signal-bridge/bridge-aktien.yaml` and `bridge-krypto.yaml` from [`deploy/bridge-*.server.yaml`](deploy) on the first install only, so edits made there survive later deploys.
 - It keeps the login in `/etc/signal-bridge/.env`, readable by root and `srcenter`. The first deploy uploads your local `.env`.
 - It checks the config, the login and the SRC snapshot with a dry run, and stops before touching the timer if that fails.
 - It installs and enables the systemd units.
 
-The server's platform has its own database, so the login must be registered there first. The journal is in `/var/lib/signal-bridge/`. To check the bridge inside the container, use `systemctl list-timers signal-bridge.timer`, `journalctl -u signal-bridge -n 50`, or `runuser -u srcenter -- /opt/signal-bridge/venv/bin/bridge -c /etc/signal-bridge/bridge.yaml status`.
+The server's platform has its own database, so the login must be registered there first. The journal is in `/var/lib/signal-bridge/`. To check the bridge inside the container, use `systemctl list-timers 'signal-bridge@*.timer'`, `journalctl -u signal-bridge@aktien -n 50`, or `runuser -u srcenter -- /opt/signal-bridge/venv/bin/bridge -c /etc/signal-bridge/bridge-aktien.yaml status`.

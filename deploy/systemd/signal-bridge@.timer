@@ -3,7 +3,7 @@
 # run ends near midnight Europe/Berlin, so its signals are ready by then. Crypto signals are
 # traded at the same time; weekend ones on Monday (within max_signal_age_days).
 [Unit]
-Description=Signal bridge: paper-trade the latest SRC signals (schedule)
+Description=Signal bridge %i: paper-trade the latest SRC signals (schedule)
 
 [Timer]
 OnCalendar=Mon..Fri *-*-* 09:45:00 America/New_York

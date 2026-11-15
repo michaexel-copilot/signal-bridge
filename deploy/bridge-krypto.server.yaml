@@ -1,0 +1,22 @@
+# Signal bridge on the container. deploy/install.sh copies this to /etc/signal-bridge/bridge-krypto.yaml
+# once and never overwrites it; edit the copy there. Options: bridge.example.yaml.
+# Instance "krypto" of signal-bridge@.service; the other one is bridge-aktien.yaml.
+src_db: /var/lib/sentiment-research-center/data/src_dashboard.duckdb
+ptp_url: http://127.0.0.1:8000
+
+portfolio:
+  name: SRC Krypto
+  base_currency: USD
+  starting_cash: 100000
+
+strategy:
+  position_size_pct: 10
+  max_positions: 10
+  min_confidence: 0.0
+  max_signal_age_days: 3
+  asset_classes: [crypto]
+
+auto_add_assets: true
+symbol_map: {}
+
+journal: /var/lib/signal-bridge/journal-krypto.jsonl
