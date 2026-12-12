@@ -14,6 +14,15 @@ class PTPError(Exception):
         self.status, self.code, self.message, self.detail = status, code, message, detail or {}
 
 
+class PTPUnreachable(PTPError):
+    """The platform could not be reached at all (refused, DNS, timeout): no HTTP status."""
+
+    def __init__(self, url: str, exc: httpx.RequestError):
+        reason = str(exc) or type(exc).__name__
+        Exception.__init__(self, f"cannot reach the platform at {url}: {type(exc).__name__}: {reason}")
+        self.status, self.code, self.message, self.detail = 0, "unreachable", reason, {}
+
+
 def _json_safe(body: dict) -> dict:
     return {k: str(v) if isinstance(v, Decimal) else v for k, v in body.items()}
 
@@ -28,7 +37,10 @@ class Client:
     def _call(self, method: str, path: str, **kwargs) -> Any:
         if "json" in kwargs:
             kwargs["json"] = _json_safe(kwargs["json"])
-        response = self.http.request(method, path, **kwargs)
+        try:
+            response = self.http.request(method, path, **kwargs)
+        except httpx.RequestError as exc:
+            raise PTPUnreachable(str(self.http.base_url).rstrip("/") + path, exc) from exc
         if response.is_success:
             return response.json() if response.content else None
         try:
