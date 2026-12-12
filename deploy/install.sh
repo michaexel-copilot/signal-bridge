@@ -42,10 +42,15 @@ chmod -R a+rX "$APP_DIR"
 
 install -d -m 755 "$CONF_DIR"
 install -d -o "$USER" -g "$USER" -m 750 "$DATA_DIR"
-if [[ ! -f $CONF_DIR/bridge.yaml ]]; then
-    echo "==> Creating $CONF_DIR/bridge.yaml"
-    install -m 644 "$REPO_DIR/deploy/bridge.server.yaml" "$CONF_DIR/bridge.yaml"
-fi
+# One instance per portfolio: signal-bridge@aktien / signal-bridge@krypto. The legacy
+# bridge.yaml (portfolio "SRC signals", the pilot) stays untouched.
+INSTANCES=(aktien krypto)
+for inst in "${INSTANCES[@]}"; do
+    if [[ ! -f $CONF_DIR/bridge-$inst.yaml ]]; then
+        echo "==> Creating $CONF_DIR/bridge-$inst.yaml"
+        install -m 644 "$REPO_DIR/deploy/bridge-$inst.server.yaml" "$CONF_DIR/bridge-$inst.yaml"
+    fi
+done
 if [[ ! -s $CONF_DIR/.env ]]; then
     echo "install.sh: $CONF_DIR/.env missing (PTP_EMAIL, PTP_PASSWORD); run scripts/deploy.sh --sync-env" >&2
     exit 1
@@ -54,12 +59,20 @@ chown root:"$USER" "$CONF_DIR/.env"
 chmod 640 "$CONF_DIR/.env"
 
 echo "==> Checking config, login and SRC snapshot (dry run)"
-(cd "$DATA_DIR" && runuser -u "$USER" -- "$APP_DIR/venv/bin/bridge" --config "$CONF_DIR/bridge.yaml" run --dry-run > /dev/null)
+for inst in "${INSTANCES[@]}"; do
+    (cd "$DATA_DIR" && runuser -u "$USER" -- "$APP_DIR/venv/bin/bridge" --config "$CONF_DIR/bridge-$inst.yaml" run --dry-run > /dev/null)
+done
 
 echo "==> Installing the systemd units"
-install -m 644 "$REPO_DIR"/deploy/systemd/signal-bridge.{service,timer} /etc/systemd/system/
+install -m 644 "$REPO_DIR"/deploy/systemd/signal-bridge@.{service,timer} /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now signal-bridge.timer
-systemctl list-timers signal-bridge.timer --no-pager | head -2
+# The old single-portfolio timer is switched off, not removed; its units stay installed.
+if systemctl cat signal-bridge.timer &>/dev/null; then
+    systemctl disable --now signal-bridge.timer
+fi
+for inst in "${INSTANCES[@]}"; do
+    systemctl enable --now "signal-bridge@$inst.timer"
+done
+systemctl list-timers 'signal-bridge@*.timer' --no-pager | head -4
 
 echo "==> Deployed $revision"

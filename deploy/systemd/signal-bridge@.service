@@ -1,6 +1,7 @@
-# One bridge run. Started by signal-bridge.timer. See README.md, "Run it on the server".
+# One bridge run for instance %i (aktien, krypto): config /etc/signal-bridge/bridge-%i.yaml.
+# Started by signal-bridge@%i.timer. See README.md, "Run it on the server".
 [Unit]
-Description=Signal bridge: paper-trade the latest SRC signals
+Description=Signal bridge %i: paper-trade the latest SRC signals
 After=network-online.target paper-trading.service
 Wants=network-online.target
 
@@ -15,5 +16,5 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/var/lib/signal-bridge
 PrivateTmp=true
-ExecStart=/opt/signal-bridge/venv/bin/bridge --config /etc/signal-bridge/bridge.yaml run
+ExecStart=/opt/signal-bridge/venv/bin/bridge --config /etc/signal-bridge/bridge-%i.yaml run
 TimeoutStartSec=15min
